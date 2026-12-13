@@ -3,7 +3,13 @@
 The same clean build of [Apache Commons Lang](https://github.com/apache/commons-lang) 3.22.0 (compile, run the tests,
 create the jar), with JeKa, Maven and Gradle, recorded side by side in real time.
 
+> [!NOTE]
+> **Status: not recorded yet.** The JeKa build needs a JeKa release newer than 0.11.80, which fails to read a POM
+> on this test classpath (objenesis-parent 3.4, fixed on JeKa's master). The recording follows that release.
+
 ![JeKa, Maven and Gradle building Commons Lang 3](race/race.gif)
+
+Also as a video: [race/race.mp4](race/race.mp4).
 
 See [race/versions.txt](race/versions.txt) for the machine, JDK and tool versions of this recording.
 
@@ -55,7 +61,8 @@ race/record.sh
 
 It runs each build once to warm up, then records each build alone, in a terminal of the same size, so that the three
 don't compete for the CPU. The three recordings are put side by side, all starting at 0, with no speed-up: each one
-ends when its build ends, and shows its duration. It writes `race/race.gif` and `race/versions.txt`.
+ends when its build ends, and shows its duration. It writes `race/race.mp4` (10 frames per second),
+`race/race.gif` (2 frames per second, lighter) and `race/versions.txt`.
 
 ## License
 

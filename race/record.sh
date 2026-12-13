@@ -9,10 +9,13 @@
 # Requires: a JDK 25 in JAVA_HOME (used by the three tools), asciinema, agg and ffmpeg (with drawtext).
 # Run it on a quiet machine: other running processes skew the race.
 #
-# Usage: race/record.sh            (from anywhere; writes race/race.gif and race/versions.txt)
+# Usage: race/record.sh            (from anywhere; writes race/race.mp4, race/race.gif and race/versions.txt)
 # Environment:
 #   RACE_COLS, RACE_ROWS   size of each terminal (default 70 x 28)
 #   RACE_FONT              font file for the titles (default: Menlo on macOS, DejaVu Sans Mono on Linux)
+#   RACE_GIF_FPS           frames per second of the GIF (default 2; the MP4 has 10)
+#   RACE_GIF_SCALE         size of the GIF relative to the MP4 (default 0.75)
+#   RACE_RENDER_ONLY=1     only render the GIF again from the recordings of the last run (race/work/)
 
 set -euo pipefail
 
@@ -23,6 +26,8 @@ COLS="${RACE_COLS:-70}"
 ROWS="${RACE_ROWS:-28}"
 FPS=10
 FONT_SIZE=14
+GIF_FPS="${RACE_GIF_FPS:-2}"
+GIF_SCALE="${RACE_GIF_SCALE:-0.75}"
 
 TOOLS=(jeka maven gradle)
 title() {
@@ -55,6 +60,7 @@ mkdir -p "$WORK"
 # JeKa runs on the JDK of JAVA_HOME, like Maven and Gradle
 export JEKA_JDK_HOME="$JAVA_HOME"
 
+if [ "${RACE_RENDER_ONLY:-}" != "1" ]; then
 echo "== Warm-up: one build per tool (downloads, Gradle daemon)"
 for tool in "${TOOLS[@]}"; do
   echo "-- $(build_command "$tool")"
@@ -70,11 +76,12 @@ for tool in "${TOOLS[@]}"; do
     "$WORK/$tool.cast"
   echo "   $(cat "$WORK/$tool.seconds") s"
 done
+fi
 
 echo "== Rendering"
 for tool in "${TOOLS[@]}"; do
   # No idle time limit and no extra last frame: the GIF lasts as long as the build
-  agg --quiet --cols "$COLS" --rows "$ROWS" --font-size "$FONT_SIZE" --fps-cap "$FPS" \
+  agg --cols "$COLS" --rows "$ROWS" --font-size "$FONT_SIZE" --fps-cap "$FPS" \
     --idle-time-limit 3600 --last-frame-duration 0 --theme monokai \
     "$WORK/$tool.cast" "$WORK/$tool.gif"
 done
@@ -98,13 +105,18 @@ for tool in "${TOOLS[@]}"; do
   filters+=":enable='gte(t,$seconds)'[p$i];"
   i=$((i + 1))
 done
-filters+="[p0][p1][p2]hstack=inputs=3,split[a][b];[a]palettegen=max_colors=64[pal];[b][pal]paletteuse=dither=none"
+filters+="[p0][p1][p2]hstack=inputs=3,pad=ceil(iw/2)*2:ceil(ih/2)*2,format=yuv420p"
 
-ffmpeg -v error -y "${inputs[@]}" -filter_complex "$filters" -loop 0 "$RACE_DIR/race.gif"
+# The video keeps every frame; the GIF, much heavier, has fewer frames per second and is scaled down
+ffmpeg -v error -y "${inputs[@]}" -filter_complex "$filters" -c:v libx264 -crf 26 -movflags +faststart \
+  "$RACE_DIR/race.mp4"
+ffmpeg -v error -y -i "$RACE_DIR/race.mp4" -filter_complex \
+  "fps=$GIF_FPS,scale=iw*$GIF_SCALE:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=32[pal];[b][pal]paletteuse=dither=none:diff_mode=rectangle" \
+  -loop 0 "$RACE_DIR/race.gif"
 
 {
   echo "Recorded on $(date -u +%Y-%m-%d)"
-  echo "Machine: $(uname -srm), $( (sysctl -n machdep.cpu.brand_string 2>/dev/null || grep -m1 'model name' /proc/cpuinfo | cut -d: -f2) | sed 's/^ *//')"
+  echo "Machine: $(uname -s) $("$JAVA_HOME/bin/java" -XshowSettings:properties -version 2>&1 | sed -n 's/^ *os.arch = //p'), $( (sysctl -n machdep.cpu.brand_string 2>/dev/null || grep -m1 'model name' /proc/cpuinfo | cut -d: -f2) | sed 's/^ *//')"
   echo "JDK: $("$JAVA_HOME/bin/java" -version 2>&1 | head -1)"
   echo "JeKa: $(grep '^jeka.version=' jeka.properties | cut -d= -f2)"
   echo "Maven: $(sed -n 's|.*apache-maven/\([^/]*\)/.*|\1|p' .mvn/wrapper/maven-wrapper.properties)"
@@ -113,4 +125,4 @@ ffmpeg -v error -y "${inputs[@]}" -filter_complex "$filters" -loop 0 "$RACE_DIR/
 } > "$RACE_DIR/versions.txt"
 
 cat "$RACE_DIR/versions.txt"
-echo "Written: $RACE_DIR/race.gif"
+echo "Written: $RACE_DIR/race.mp4 and $RACE_DIR/race.gif"

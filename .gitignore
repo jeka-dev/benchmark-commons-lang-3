@@ -1,0 +1,19 @@
+# Maven
+target/
+# Gradle
+build/
+.gradle/
+# JeKa
+jeka-output/
+.jeka-work/
+# Race recording, intermediate files
+race/work/
+
+# IDE and OS
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+.DS_Store

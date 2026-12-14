@@ -45,6 +45,8 @@ tasks.named('test') {
     // Surefire's default includes and excludes
     include '**/Test*.class', '**/*Test.class', '**/*Tests.class', '**/*TestCase.class'
     exclude '**/*$*'
+    // Test classes in several forked JVMs: half the cores, the upper limit of JeKa's test.forkCount=auto
+    maxParallelForks = Math.max(1, Runtime.runtime.availableProcessors().intdiv(2))
     maxHeapSize = '1G'
     jvmArgs '--add-opens', 'java.base/java.lang.reflect=ALL-UNNAMED',
             '--add-opens', 'java.base/java.lang=ALL-UNNAMED',

@@ -1,7 +1,7 @@
 # JeKa vs Maven vs Gradle: building Commons Lang 3
 
-The same clean build of [Apache Commons Lang](https://github.com/apache/commons-lang) 3.22.0 (compile, run the tests,
-create the jar), with JeKa, Maven and Gradle, recorded side by side in real time.
+The same clean build of [Apache Commons Lang](https://github.com/apache/commons-lang) 3.22.0 (compile and run the
+tests), with JeKa, Maven and Gradle, recorded side by side in real time.
 
 > [!NOTE]
 > **Status: not recorded yet.** The JeKa build needs a JeKa release newer than 0.11.80, which fails to read a POM
@@ -15,11 +15,11 @@ See [race/versions.txt](race/versions.txt) for the machine, JDK and tool version
 
 ## The commands
 
-| Tool   | Command                             |
-|--------|-------------------------------------|
-| JeKa   | `./jeka project: test pack --clean` |
-| Maven  | `./mvnw clean package`              |
-| Gradle | `./gradlew clean test jar`          |
+| Tool   | Command                                   |
+|--------|-------------------------------------------|
+| JeKa   | `./jeka project: test --clean --duration` |
+| Maven  | `./mvnw clean test`                       |
+| Gradle | `./gradlew clean test`                    |
 
 The three run on the same JDK (25), after a first run that downloaded the dependencies (and started the Gradle
 daemon), with each tool's defaults: no build cache, no parallel tests.

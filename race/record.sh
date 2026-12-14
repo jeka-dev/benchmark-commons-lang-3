@@ -36,9 +36,9 @@ title() {
 }
 build_command() {
   case "$1" in
-    jeka) echo "./jeka project: test pack --clean" ;;
-    maven) echo "./mvnw clean package" ;;
-    gradle) echo "./gradlew clean test jar" ;;
+    jeka) echo "./jeka project: test --clean --duration" ;;
+    maven) echo "./mvnw clean test" ;;
+    gradle) echo "./gradlew clean test" ;;
   esac
 }
 

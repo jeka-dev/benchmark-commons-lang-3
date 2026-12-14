@@ -34,9 +34,12 @@ Each build does only what the three have in common:
 
 - **Compilation**: the 265 main and 372 test sources, by the JDK 25 for Java 8 (`--release 8`), UTF-8,
   `-proc:none`. JeKa also turns off javac's warnings and notes (`-nowarn -XDsuppressNotes`).
-- **Tests**: the same 108,482 tests of the same 325 classes, picked with Surefire's default name patterns, run by
-  JUnit 5.14.4 on Java 25 with the JVM options of Commons Lang's pom. The three test classpaths hold the
-  same 23 jars, in the same versions.
+- **Tests**: the same 108,482 tests of the same 325 classes, run by JUnit 5.14.4 on Java 25 with the JVM options
+  of Commons Lang's pom. The three test classpaths hold the same 23 jars, in the same versions.
+  - Test classes: Maven and Gradle pick them from their file names, with Surefire's default patterns
+    (top-level classes named `Test*`, `*Test`, `*Tests` or `*TestCase`; `exclude '**/*$*'` in `build.gradle`).
+    JeKa uses its default: no name pattern, JUnit runs every class it recognizes as a test, which gives the same
+    325 classes. JUnit also reports, without running them, two anonymous subclasses of `ClassUtilsTest`.
   - Maven: half the cores (`<forkCount>0.5C</forkCount>`).
   - JeKa: half the cores (`@project.test.forkCount=auto`, which picks that count when no test durations of a
     previous run are known; `race/record.sh` deletes them before recording).

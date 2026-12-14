@@ -1,0 +1,9 @@
+Recorded on 2026-12-13
+Machine: Darwin aarch64, Apple M4 Pro
+JDK: openjdk version "25" 2025-09-16 LTS
+JeKa: 0.11.80
+Maven: 3.10.2
+Gradle: 9.9.3
+JeKa build: 62.9 s
+Maven build: 92.7 s
+Gradle build: 68.1 s

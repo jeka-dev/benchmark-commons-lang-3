@@ -8,7 +8,7 @@ seconds_file="$2"
 
 now() { python3 -c 'import time; print(time.time())'; }
 
-printf '\033[1;32m$\033[0m %s\n' "$command"
+printf '\033[1;35m❯\033[0m %s\n' "$command"
 start=$(now)
 $command
 status=$?

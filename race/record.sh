@@ -6,15 +6,16 @@
 # The three recordings are then put side by side, all starting at 0: what you see is the real duration of each build,
 # with no speed-up.
 #
-# Requires: a JDK 25 in JAVA_HOME (used by the three tools), asciinema, agg and ffmpeg (with drawtext).
+# Requires: a JDK 25 in JAVA_HOME (used by the three tools), asciinema, agg, ImageMagick 7 (magick) and ffmpeg
+# (with drawtext).
 # Run it on a quiet machine: other running processes skew the race.
 #
 # Usage: race/record.sh            (from anywhere; writes race/race.mp4, race/race.gif and race/versions.txt)
 # Environment:
 #   RACE_COLS, RACE_ROWS   size of each terminal (default 70 x 28)
 #   RACE_FONT              font file for the titles (default: Menlo on macOS, DejaVu Sans Mono on Linux)
-#   RACE_GIF_FPS           frames per second of the GIF (default 2; the MP4 has 10)
-#   RACE_GIF_SCALE         size of the GIF relative to the MP4 (default 0.75)
+#   RACE_GIF_FPS           frames per second of the GIF (default 10, like the MP4)
+#   RACE_GIF_SCALE         size of the GIF relative to the MP4 (default 1)
 #   RACE_RENDER_ONLY=1     only render the GIF again from the recordings of the last run (race/work/)
 
 set -euo pipefail
@@ -25,9 +26,9 @@ WORK="$RACE_DIR/work"
 COLS="${RACE_COLS:-70}"
 ROWS="${RACE_ROWS:-28}"
 FPS=10
-FONT_SIZE=14
-GIF_FPS="${RACE_GIF_FPS:-2}"
-GIF_SCALE="${RACE_GIF_SCALE:-0.75}"
+FONT_SIZE=12
+GIF_FPS="${RACE_GIF_FPS:-10}"
+GIF_SCALE="${RACE_GIF_SCALE:-1}"
 
 TOOLS=(jeka maven gradle)
 title() {
@@ -41,7 +42,7 @@ build_command() {
   esac
 }
 
-for cmd in asciinema agg ffmpeg ffprobe python3; do
+for cmd in asciinema agg magick ffmpeg ffprobe python3; do
   command -v "$cmd" >/dev/null || { echo "Missing '$cmd' on the PATH." >&2; exit 1; }
 done
 if [ -z "${JAVA_HOME:-}" ] || ! "$JAVA_HOME/bin/java" -version 2>&1 | grep -q 'version "25'; then
@@ -79,39 +80,87 @@ done
 fi
 
 echo "== Rendering"
+# Black terminal with bright ANSI colors, readable on black (the tools print the normal ones, 32 to 36, often bold):
+# background, foreground, then the 8 normal and the 8 bright colors
+THEME="000000,f0f0f0,000000,ff5c57,5af78e,f3f99d,57c7ff,ff6ac1,9aedfe,f1f1f0,686868,ff5c57,5af78e,f3f99d,57c7ff,ff6ac1,9aedfe,ffffff"
 for tool in "${TOOLS[@]}"; do
-  # No idle time limit and no extra last frame: the GIF lasts as long as the build
+  # No idle time limit and no extra last frame: each panel lasts as long as its build
   agg --cols "$COLS" --rows "$ROWS" --font-size "$FONT_SIZE" --fps-cap "$FPS" \
-    --idle-time-limit 3600 --last-frame-duration 0 --theme monokai \
+    --idle-time-limit 3600 --last-frame-duration 0 --theme "$THEME" \
     "$WORK/$tool.cast" "$WORK/$tool.gif"
 done
+
+# Layout, in pixels: terminal windows with a title bar and a shadow, on a white background
+PANEL_W=$(ffprobe -v error -show_entries stream=width -of csv=p=0 "$WORK/jeka.gif")
+PANEL_H=$(ffprobe -v error -show_entries stream=height -of csv=p=0 "$WORK/jeka.gif")
+PAD=8            # around the terminal content
+BAR=28           # title bar, with the window buttons
+MARGIN=32        # between the windows and around them
+TITLE_H=44       # tool name, above each window
+TIME_H=48        # build duration, below each window
+WIN_W=$((PANEL_W + 2 * PAD))
+WIN_H=$((PANEL_H + BAR + PAD))
+CANVAS_W=$((3 * WIN_W + 4 * MARGIN))
+CANVAS_H=$((TITLE_H + WIN_H + TIME_H))
+SHADOW_SIGMA=10
+SHADOW_DY=8
+
+magick -size "${WIN_W}x${WIN_H}" xc:none \
+  -fill '#000000' -draw "roundrectangle 0,0 $((WIN_W - 1)),$((WIN_H - 1)) 10,10" \
+  -fill '#ff453a' -draw "circle 16,14 22,14" \
+  -fill '#ffd60a' -draw "circle 36,14 42,14" \
+  -fill '#32d74b' -draw "circle 56,14 62,14" \
+  \( +clone -background '#000000' -shadow "45x${SHADOW_SIGMA}+0+${SHADOW_DY}" \) +swap \
+  -background none -layers merge +repage "$WORK/window.png"
+# The shadow extends the window image by 2 sigmas on each side, shifted down
+SHADOW_X=$((2 * SHADOW_SIGMA))
+SHADOW_Y=$((2 * SHADOW_SIGMA - SHADOW_DY))
+composite_args=()
+for i in 0 1 2; do
+  x=$((MARGIN + i * (WIN_W + MARGIN) - SHADOW_X))
+  y=$((TITLE_H - SHADOW_Y))
+  composite_args+=("$WORK/window.png" -geometry "+$x+$y" -composite)
+done
+magick -size "${CANVAS_W}x${CANVAS_H}" xc:white "${composite_args[@]}" "$WORK/background.png"
 
 # Every panel is padded with its last frame up to the end of the slowest build, plus a few seconds
 LONGEST=$(for tool in "${TOOLS[@]}"; do
   ffprobe -v error -show_entries format=duration -of csv=p=0 "$WORK/$tool.gif"; done | sort -n | tail -1)
 END=$(python3 -c "print(round($LONGEST + 4, 2))")
 
-inputs=()
+inputs=(-loop 1 -framerate "$FPS" -i "$WORK/background.png")
 filters=""
+last="0:v"
 i=0
 for tool in "${TOOLS[@]}"; do
   inputs+=(-i "$WORK/$tool.gif")
   seconds=$(cat "$WORK/$tool.seconds")
-  # Title above the panel; the time appears below it when the build ends
-  filters+="[$i:v]fps=$FPS,tpad=stop_mode=clone:stop_duration=$END,trim=duration=$END,setpts=PTS-STARTPTS,"
-  filters+="pad=iw+16:ih+72:8:40:color=0x272822,"
-  filters+="drawtext=fontfile='$RACE_FONT':text='$(title "$tool")':fontcolor=white:fontsize=24:x=(w-tw)/2:y=8,"
-  filters+="drawtext=fontfile='$RACE_FONT':text='${seconds} s':fontcolor=0xa6e22e:fontsize=22:x=(w-tw)/2:y=h-30"
-  filters+=":enable='gte(t,$seconds)'[p$i];"
+  win_x=$((MARGIN + i * (WIN_W + MARGIN)))
+  center=$((win_x + WIN_W / 2))
+  filters+="[$((i + 1)):v]fps=$FPS,tpad=stop_mode=clone:stop_duration=$END,trim=duration=$END,setpts=PTS-STARTPTS[p$i];"
+  filters+="[$last][p$i]overlay=$((win_x + PAD)):$((TITLE_H + BAR)):shortest=0,"
+  # The tool name above its window; the build duration below it, once the build is over
+  filters+="drawtext=fontfile='$RACE_FONT':text='$(title "$tool")':fontcolor=0x333333:fontsize=24:x=$center-tw/2:y=10,"
+  filters+="drawtext=fontfile='$RACE_FONT':text='${seconds} s':fontcolor=0x1a7f37:fontsize=24"
+  filters+=":x=$center-tw/2:y=$((TITLE_H + WIN_H + 14)):enable='gte(t,$seconds)'[b$i];"
+  last="b$i"
   i=$((i + 1))
 done
-filters+="[p0][p1][p2]hstack=inputs=3,pad=ceil(iw/2)*2:ceil(ih/2)*2,format=yuv420p"
+filters+="[$last]trim=duration=$END,pad=ceil(iw/2)*2:ceil(ih/2)*2:color=white,format=gbrp"
 
-# The video keeps every frame; the GIF, much heavier, has fewer frames per second and is scaled down
-ffmpeg -v error -y "${inputs[@]}" -filter_complex "$filters" -c:v libx264 -crf 26 -movflags +faststart \
+# The composition is kept lossless, in RGB: both the MP4 and the GIF are made from it. The GIF is not made from the
+# MP4, whose chroma subsampling (yuv420p) blurs and dulls the colored text.
+ffmpeg -v error -y "${inputs[@]}" -filter_complex "$filters" -t "$END" -c:v libx264rgb -qp 0 -preset ultrafast \
+  "$WORK/race.mkv"
+ffmpeg -v error -y -i "$WORK/race.mkv" -vf format=yuv420p -c:v libx264 -crf 20 -movflags +faststart \
   "$RACE_DIR/race.mp4"
-ffmpeg -v error -y -i "$RACE_DIR/race.mp4" -filter_complex \
-  "fps=$GIF_FPS,scale=iw*$GIF_SCALE:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=32[pal];[b][pal]paletteuse=dither=none:diff_mode=rectangle" \
+# GIF palette: the 256 colors that best fit the pixels that change from frame to frame (the terminal text), then each
+# frame stores only the rectangle that changed
+GIF_FILTERS="fps=$GIF_FPS,scale=iw*$GIF_SCALE:-1:flags=lanczos"
+ffmpeg -v error -y -i "$WORK/race.mkv" -vf "$GIF_FILTERS,palettegen=max_colors=256:stats_mode=diff" \
+  "$WORK/palette.png"
+ffmpeg -v error -y -i "$WORK/race.mkv" -i "$WORK/palette.png" -lavfi \
+  "$GIF_FILTERS[v];[v][1:v]paletteuse=dither=none:diff_mode=rectangle" \
   -loop 0 "$RACE_DIR/race.gif"
 
 {

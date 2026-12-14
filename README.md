@@ -61,8 +61,8 @@ race/record.sh
 
 It runs each build once to warm up, then records each build alone, in a terminal of the same size, so that the three
 don't compete for the CPU. The three recordings are put side by side, all starting at 0, with no speed-up: each one
-ends when its build ends, and shows its duration. It writes `race/race.mp4` (10 frames per second),
-`race/race.gif` (2 frames per second, lighter) and `race/versions.txt`.
+ends when its build ends, and shows its duration. It writes `race/race.mp4` and `race/race.gif` (both 10 frames per
+second) and `race/versions.txt`.
 
 ## License
 

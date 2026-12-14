@@ -4,6 +4,6 @@ JDK: openjdk version "25.0.2" 2026-01-20
 JeKa: 0.11.81
 Maven: 3.10.2
 Gradle: 9.9.3
-JeKa build: 93.6 s
-Maven build: 96.1 s
-Gradle build: 96.8 s
+JeKa build: 92.9 s
+Maven build: 74.4 s
+Gradle build: 71.5 s

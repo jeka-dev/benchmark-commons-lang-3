@@ -118,6 +118,8 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.6.1</version>
         <configuration>
+          <!-- Test classes in several forked JVMs: half the cores, like Gradle's maxParallelForks -->
+          <forkCount>0.5C</forkCount>
           <argLine>-Xmx1G --add-opens java.base/java.lang.reflect=ALL-UNNAMED --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.time=ALL-UNNAMED --add-opens java.base/java.time.chrono=ALL-UNNAMED --add-opens java.base/java.util.concurrent.atomic=ALL-UNNAMED -XX:+EnableDynamicAgentLoading</argLine>
         </configuration>
       </plugin>

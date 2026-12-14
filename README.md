@@ -3,10 +3,6 @@
 The same clean build of [Apache Commons Lang](https://github.com/apache/commons-lang) 3.22.0 (compile and run the
 tests), with JeKa, Maven and Gradle, recorded side by side in real time.
 
-> [!NOTE]
-> **Status: not recorded yet.** The JeKa build needs a JeKa release newer than 0.11.80, which fails to read a POM
-> on this test classpath (objenesis-parent 3.4, fixed on JeKa's master). The recording follows that release.
-
 ![JeKa, Maven and Gradle building Commons Lang 3](race/race.gif)
 
 Also as a video: [race/race.mp4](race/race.mp4).
@@ -22,8 +18,7 @@ See [race/versions.txt](race/versions.txt) for the machine, JDK and tool version
 | Gradle | `./gradlew clean test`                    |
 
 The three tools run on the same JDK (25), after a first run that downloaded the dependencies (and started the
-Gradle daemon), with no build cache. JeKa and Gradle run the test classes in parallel forked JVMs, Maven in one
-(Surefire's default).
+Gradle daemon), with no build cache. The three run the test classes in parallel forked JVMs.
 
 ## Same work for the three
 
@@ -43,7 +38,7 @@ Each build does only what the three have in common:
 - **Tests**: the same 108,482 tests of the same 325 classes, picked with Surefire's default name patterns, run by
   JUnit 5.14.4 on Java 25 with the JVM options of Commons Lang's pom. The three test classpaths hold the
   same 23 jars, in the same versions.
-  - Maven: one forked JVM (Surefire's default).
+  - Maven: half the cores (`<forkCount>0.5C</forkCount>`).
   - JeKa: several forked JVMs, up to half the cores, balanced from the test durations of the previous run
     (`@project.test.forkCount=auto`).
   - Gradle: half the cores (`maxParallelForks`), the upper limit of JeKa's automatic fork count.

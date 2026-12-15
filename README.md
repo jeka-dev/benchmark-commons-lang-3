@@ -24,7 +24,10 @@ Gradle daemon), with no build cache. The three run the test classes in parallel 
 
 The repository holds the sources of the `rel/commons-lang-3.22.0` tag, with three builds. To keep the race short, 3 test
 classes are removed: `FastDateParserTest` and `FastDateParser_TimeZoneStrategyTest`, the two slowest (about 2 minutes of
-the 2.5 minutes of test time), and `FastDateParserJava15BugTest`, which uses `FastDateParserTest`.
+the 2.5 minutes of test time), and `FastDateParserJava15BugTest`, which uses `FastDateParserTest`. So are the slowest
+test methods: `testBuiltInDateTimeFormat` and `testBuiltInChoiceFormat` of `ExtendedMessageFormatTest`, `testFourYears`
+of `DurationFormatUtilsTest`, `testGetClassLongName` of `ClassUtilsOssFuzzTest` and `testStartTimer` of
+`TimedSemaphoreTest`.
 
 | Tool   | Build files                                                  |
 |--------|--------------------------------------------------------------|
@@ -36,7 +39,7 @@ Each build does only what the three have in common:
 
 - **Compilation**: the 265 main and 369 test sources, by the JDK 25 for Java 8 (`--release 8`), UTF-8,
   `-proc:none`. JeKa also turns off javac's warnings and notes (`-nowarn -XDsuppressNotes`).
-- **Tests**: the same 55,077 tests of the same 322 classes, run by JUnit 5.14.4 on Java 25 with the JVM options
+- **Tests**: the same 37,704 tests of the same 322 classes, run by JUnit 5.14.4 on Java 25 with the JVM options
   of Commons Lang's pom. The three test classpaths hold the same 23 jars, in the same versions.
   - Test classes: Maven and Gradle pick them from their file names, with Surefire's default patterns
     (top-level classes named `Test*`, `*Test`, `*Tests` or `*TestCase`; `exclude '**/*$*'` in `build.gradle`).

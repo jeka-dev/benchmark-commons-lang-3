@@ -133,14 +133,6 @@ class ExtendedMessageFormatTest extends AbstractLangTest {
         }
     }
 
-    static ArgumentSets testBuiltInChoiceFormatFactory() {
-        // @formatter:off
-        return ArgumentSets
-                .argumentsForFirstParameter(Integer.valueOf(1), Double.valueOf("2.2"), Double.valueOf("1234.5"))
-                .argumentsForNextParameter(DateFormat.getAvailableLocales());
-        // @formatter:on
-    }
-
 //    /**
 //     * Test extended formats with choice format.
 //     *
@@ -195,25 +187,6 @@ class ExtendedMessageFormatTest extends AbstractLangTest {
 //            }
 //        }
 //    }
-
-    static ArgumentSets testBuiltInDateTimeFormatFactory() {
-        // @formatter:off
-        return ArgumentSets
-                .argumentsForFirstParameter(
-                        "1: {0,date,short}",
-                        "2: {0,date,medium}",
-                        "3: {0,date,long}",
-                        "4: {0,date,full}",
-                        "5: {0,date,d MMM yy}",
-                        "6: {0,time,short}",
-                        "7: {0,time,medium}",
-                        "8: {0,time,long}",
-                        "9: {0,time,full}",
-                        "10: {0,time,HH:mm}",
-                        "11: {0,date}", "12: {0,time}")
-                .argumentsForNextParameter(DateFormat.getAvailableLocales());
-        // @formatter:on
-    }
 
     static ArgumentSets testBuiltInNumberFormatFactory() {
         // @formatter:off
@@ -293,35 +266,6 @@ class ExtendedMessageFormatTest extends AbstractLangTest {
     @Test
     void testArgumentIndexTrailingWhitespaceAtEnd() {
         assertThrowsExactly(IllegalArgumentException.class, () -> new ExtendedMessageFormat("{0 ", new HashMap<>()));
-    }
-
-    /**
-     * Test the built-in choice format.
-     */
-    @CartesianTest
-    @CartesianTest.MethodFactory("testBuiltInChoiceFormatFactory")
-    void testBuiltInChoiceFormat(final Object value, final Locale locale) {
-        String choicePattern;
-        choicePattern = "{0,choice,1#One|2#Two|3#Many {0,number}}";
-        checkBuiltInFormat(value + ": " + choicePattern, null, new Object[] { value }, (Locale) null);
-        checkBuiltInFormat(value + ": " + choicePattern, null, new Object[] { value }, locale);
-        //
-        choicePattern = "{0,choice,1#''One''|2#\"Two\"|3#''{Many}'' {0,number}}";
-        checkBuiltInFormat(value + ": " + choicePattern, null, new Object[] { value }, (Locale) null);
-        checkBuiltInFormat(value + ": " + choicePattern, null, new Object[] { value }, locale);
-    }
-
-    /**
-     * Test the built-in date/time formats
-     */
-    @CartesianTest
-    @CartesianTest.MethodFactory("testBuiltInDateTimeFormatFactory")
-    void testBuiltInDateTimeFormat(final String pattern, final Locale locale) {
-        final Calendar cal = Calendar.getInstance();
-        cal.set(2007, Calendar.JANUARY, 23, 18, 33, 5);
-        final Object[] args = { cal.getTime() };
-        checkBuiltInFormat(pattern, null, args, (Locale) null);
-        checkBuiltInFormat(pattern, null, args, locale);
     }
 
     /**

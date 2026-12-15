@@ -902,26 +902,6 @@ class TimedSemaphoreTest extends AbstractLangTest {
     }
 
     /**
-     * Tests starting the timer.
-     *
-     * @throws InterruptedException Thrown if an operation in the test fails.
-     */
-    @Test
-    void testStartTimer() throws InterruptedException {
-        final TimedSemaphoreTestImpl semaphore = new TimedSemaphoreTestImpl(PERIOD_MILLIS, UNIT, LIMIT);
-        final ScheduledFuture<?> future = semaphore.startTimer();
-        assertNotNull(future, "No future returned");
-        ThreadUtils.sleepQuietly(DURATION);
-        final int trials = 10;
-        int count = 0;
-        do {
-            Thread.sleep(PERIOD_MILLIS);
-            assertFalse(count++ > trials, "endOfPeriod() not called!");
-        } while (semaphore.getPeriodEnds() <= 0);
-        semaphore.shutdown();
-    }
-
-    /**
      * Tests the tryAcquire() method. It is checked whether the semaphore can be acquired
      * by a bunch of threads the expected number of times and not more.
      */

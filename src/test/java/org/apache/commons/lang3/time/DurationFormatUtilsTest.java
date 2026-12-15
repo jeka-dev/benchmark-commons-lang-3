@@ -712,19 +712,6 @@ class DurationFormatUtilsTest extends AbstractLangTest {
         assertEquals("1 years 1 days", DurationFormatUtils.formatPeriod(start.getTimeInMillis(), end.getTimeInMillis(), "y' years 'd' days'", false, timeZone));
     }
 
-    /**
-     * Takes 8 seconds to run.
-     */
-    @Test
-    void testFourYears() {
-        final Calendar c = Calendar.getInstance();
-        c.set(2004, 0, 1, 0, 0, 0);
-        for (int i = 0; i < FOUR_YEARS; i++) {
-            bruteForce(c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH), "d", Calendar.DAY_OF_MONTH);
-            c.add(Calendar.DAY_OF_MONTH, 1);
-        }
-    }
-
     @ParameterizedTest
     @MethodSource
     void testFractionalSecondsPadding(final String format, final boolean padWithZeros, final String expected) {

@@ -6,8 +6,7 @@
 # The three recordings are then put side by side, all starting at 0: what you see is the real duration of each build,
 # with no speed-up.
 #
-# Requires: a JDK 25 in JAVA_HOME (used by the three tools), asciinema, agg, ImageMagick 7 (magick) and ffmpeg
-# (with drawtext).
+# Requires: a JDK 25 in JAVA_HOME (used by the three tools), asciinema, agg, ImageMagick 7 (magick) and ffmpeg.
 # Run it on a quiet machine: other running processes skew the race.
 #
 # Usage: race/record.sh            (from anywhere; writes race/race.mp4, race/race.gif and race/versions.txt)
@@ -17,6 +16,8 @@
 #   RACE_GIF_FPS           frames per second of the GIF (default 10, like the MP4)
 #   RACE_GIF_SCALE         size of the GIF relative to the MP4 (default 1)
 #   RACE_RENDER_ONLY=1     only render the GIF again from the recordings of the last run (race/work/)
+#   RACE_JEKA              the JeKa command (default ./jeka, the version of jeka.properties); for instance 'jeka'
+#                          for a local JeKa build on the PATH
 
 set -euo pipefail
 
@@ -29,6 +30,7 @@ FPS=10
 FONT_SIZE=12
 GIF_FPS="${RACE_GIF_FPS:-10}"
 GIF_SCALE="${RACE_GIF_SCALE:-1}"
+JEKA="${RACE_JEKA:-./jeka}"
 
 TOOLS=(jeka maven gradle)
 title() {
@@ -36,7 +38,7 @@ title() {
 }
 build_command() {
   case "$1" in
-    jeka) echo "./jeka project: test --clean --duration" ;;
+    jeka) echo "$JEKA project: test --clean --duration" ;;
     maven) echo "./mvnw clean test" ;;
     gradle) echo "./gradlew clean test" ;;
   esac
@@ -124,6 +126,23 @@ for i in 0 1 2; do
   y=$((TITLE_H - SHADOW_Y))
   composite_args+=("$WORK/window.png" -geometry "+$x+$y" -composite)
 done
+# The texts are drawn by ImageMagick, centered on each window: ffmpeg's drawtext filter is missing from some builds.
+# With -gravity North, the x offset of a text is from the center of the canvas.
+text_args() {  # <window index> <y> <color> <text>: sets TEXT_ARGS
+  local center=$((MARGIN + $1 * (WIN_W + MARGIN) + WIN_W / 2))
+  TEXT_ARGS=(-font "$RACE_FONT" -pointsize 24 -gravity North -fill "$3"
+    -annotate "$(printf '%+d%+d' $((center - CANVAS_W / 2)) "$2")" "$4")
+}
+i=0
+for tool in "${TOOLS[@]}"; do
+  # The tool name above its window
+  text_args "$i" 10 '#333333' "$(title "$tool")"
+  composite_args+=("${TEXT_ARGS[@]}")
+  # The build duration below it, shown once the build is over
+  text_args "$i" $((TITLE_H + WIN_H + 14)) '#1a7f37' "$(cat "$WORK/$tool.seconds") s"
+  magick -size "${CANVAS_W}x${CANVAS_H}" xc:none "${TEXT_ARGS[@]}" "$WORK/time-$tool.png"
+  i=$((i + 1))
+done
 magick -size "${CANVAS_W}x${CANVAS_H}" xc:white "${composite_args[@]}" "$WORK/background.png"
 
 # Every panel is padded with its last frame up to the end of the slowest build, plus a few seconds
@@ -136,16 +155,13 @@ filters=""
 last="0:v"
 i=0
 for tool in "${TOOLS[@]}"; do
-  inputs+=(-i "$WORK/$tool.gif")
+  inputs+=(-i "$WORK/$tool.gif" -loop 1 -framerate "$FPS" -i "$WORK/time-$tool.png")
   seconds=$(cat "$WORK/$tool.seconds")
   win_x=$((MARGIN + i * (WIN_W + MARGIN)))
-  center=$((win_x + WIN_W / 2))
-  filters+="[$((i + 1)):v]fps=$FPS,tpad=stop_mode=clone:stop_duration=$END,trim=duration=$END,setpts=PTS-STARTPTS[p$i];"
-  filters+="[$last][p$i]overlay=$((win_x + PAD)):$((TITLE_H + BAR)):shortest=0,"
-  # The tool name above its window; the build duration below it, once the build is over
-  filters+="drawtext=fontfile='$RACE_FONT':text='$(title "$tool")':fontcolor=0x333333:fontsize=24:x=$center-tw/2:y=10,"
-  filters+="drawtext=fontfile='$RACE_FONT':text='${seconds} s':fontcolor=0x1a7f37:fontsize=24"
-  filters+=":x=$center-tw/2:y=$((TITLE_H + WIN_H + 14)):enable='gte(t,$seconds)'[b$i];"
+  filters+="[$((2 * i + 1)):v]fps=$FPS,tpad=stop_mode=clone:stop_duration=$END,trim=duration=$END,setpts=PTS-STARTPTS[p$i];"
+  filters+="[$last][p$i]overlay=$((win_x + PAD)):$((TITLE_H + BAR)):shortest=0[w$i];"
+  # The build duration, once the build is over
+  filters+="[w$i][$((2 * i + 2)):v]overlay=0:0:shortest=0:enable='gte(t,$seconds)'[b$i];"
   last="b$i"
   i=$((i + 1))
 done
@@ -170,7 +186,7 @@ ffmpeg -v error -y -i "$WORK/race.mkv" -i "$WORK/palette.png" -lavfi \
   echo "Recorded on $(date -u +%Y-%m-%d)"
   echo "Machine: $(uname -s) $("$JAVA_HOME/bin/java" -XshowSettings:properties -version 2>&1 | sed -n 's/^ *os.arch = //p'), $( (sysctl -n machdep.cpu.brand_string 2>/dev/null || grep -m1 'model name' /proc/cpuinfo | cut -d: -f2) | sed 's/^ *//')"
   echo "JDK: $("$JAVA_HOME/bin/java" -version 2>&1 | head -1)"
-  echo "JeKa: $(grep '^jeka.version=' jeka.properties | cut -d= -f2)"
+  echo "JeKa: $($JEKA --version 2>/dev/null | tail -1)"
   echo "Maven: $(sed -n 's|.*apache-maven/\([^/]*\)/.*|\1|p' .mvn/wrapper/maven-wrapper.properties)"
   echo "Gradle: $(sed -n 's|.*gradle-\(.*\)-bin.zip|\1|p' gradle/wrapper/gradle-wrapper.properties)"
   for tool in "${TOOLS[@]}"; do echo "$(title "$tool") build: $(cat "$WORK/$tool.seconds") s"; done

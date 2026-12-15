@@ -1,9 +1,9 @@
-Recorded on 2026-12-14
+Recorded on 2026-12-15
 Machine: Darwin aarch64, Apple M4 Pro
 JDK: openjdk version "25.0.2" 2026-01-20
-JeKa: 0.11.81
+JeKa: master-SNAPSHOT (local build of commit c57049e)
 Maven: 3.10.2
 Gradle: 9.9.3
-JeKa build: 69.4 s
-Maven build: 76.0 s
-Gradle build: 71.8 s
+JeKa build: 23.7 s
+Maven build: 25.7 s
+Gradle build: 22.5 s

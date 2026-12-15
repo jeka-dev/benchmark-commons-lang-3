@@ -72,9 +72,6 @@ done
 
 echo "== Recording"
 for tool in "${TOOLS[@]}"; do
-  # JeKa's test.forkCount=auto picks the fork count from the test durations of the previous run, kept in .jeka-work/
-  # (which --clean leaves): without them, each recorded JeKa build starts like a first one, with half the cores
-  [ "$tool" = jeka ] && rm -f .jeka-work/test-durations.properties
   echo "-- $(title "$tool")"
   # The prompt line, the build, then the elapsed time measured around the build only
   asciinema rec --overwrite --quiet --cols "$COLS" --rows "$ROWS" \

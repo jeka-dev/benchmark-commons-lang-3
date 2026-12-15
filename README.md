@@ -22,12 +22,15 @@ Gradle daemon), with no build cache. The three run the test classes in parallel 
 
 ## Same work for the three
 
-The repository holds the sources of the `rel/commons-lang-3.22.0` tag, with three builds. To keep the race short, 3 test
-classes are removed: `FastDateParserTest` and `FastDateParser_TimeZoneStrategyTest`, the two slowest (about 2 minutes of
-the 2.5 minutes of test time), and `FastDateParserJava15BugTest`, which uses `FastDateParserTest`. So are the slowest
-test methods: `testBuiltInDateTimeFormat` and `testBuiltInChoiceFormat` of `ExtendedMessageFormatTest`, `testFourYears`
-of `DurationFormatUtilsTest`, `testGetClassLongName` of `ClassUtilsOssFuzzTest` and `testStartTimer` of
-`TimedSemaphoreTest`.
+The repository holds the sources of the `rel/commons-lang-3.22.0` tag, with three builds. To keep the race short, 4 test
+classes are removed:
+
+- `FastDateParserTest` and `FastDateParser_TimeZoneStrategyTest`, the two slowest (about 2 minutes of the 2.5 minutes
+  of test time), with `FastDateParserJava15BugTest`, which uses `FastDateParserTest`.
+- `ExtendedMessageFormatTest`, whose tests load the formats of every locale of the JDK (about 9 s).
+
+So are the slowest test methods left: `testFourYears` of `DurationFormatUtilsTest`, `testGetClassLongName` of
+`ClassUtilsOssFuzzTest` and `testStartTimer` of `TimedSemaphoreTest`.
 
 | Tool   | Build files                                                  |
 |--------|--------------------------------------------------------------|
@@ -37,17 +40,17 @@ of `DurationFormatUtilsTest`, `testGetClassLongName` of `ClassUtilsOssFuzzTest` 
 
 Each build does only what the three have in common:
 
-- **Compilation**: the 265 main and 369 test sources, by the JDK 25 for Java 8 (`--release 8`), UTF-8,
+- **Compilation**: the 265 main and 368 test sources, by the JDK 25 for Java 8 (`--release 8`), UTF-8,
   `-proc:none`. JeKa also turns off javac's warnings and notes (`-nowarn -XDsuppressNotes`).
-- **Tests**: the same 37,704 tests of the same 322 classes, run by JUnit 5.14.4 on Java 25 with the JVM options
+- **Tests**: the same 24,945 tests of the same 321 classes, run by JUnit 5.14.4 on Java 25 with the JVM options
   of Commons Lang's pom. The three test classpaths hold the same 23 jars, in the same versions.
   - Test classes: Maven and Gradle pick them from their file names, with Surefire's default patterns
     (top-level classes named `Test*`, `*Test`, `*Tests` or `*TestCase`; `exclude '**/*$*'` in `build.gradle`).
     JeKa uses its default: no name pattern, JUnit runs every class it recognizes as a test, which gives the same
-    322 classes. JUnit also reports, without running them, two anonymous subclasses of `ClassUtilsTest`.
+    321 classes. JUnit also reports, without running them, two anonymous subclasses of `ClassUtilsTest`.
   - Maven: half the cores (`<forkCount>0.5C</forkCount>`).
-  - JeKa: half the cores (`@project.test.forkCount=auto`, which picks that count when no test durations of a
-    previous run are known; `race/record.sh` deletes them before recording).
+  - JeKa: up to half the cores (`@project.test.forkCount=auto`): the fewest forks that run the tests about as fast as
+    more would, from the test durations of the previous run, the warm-up one.
   - Gradle: half the cores (`maxParallelForks`), the upper limit of JeKa's automatic fork count.
 
 Commons Lang's own pom inherits `commons-parent`, whose build also runs RAT, the enforcer, JaCoCo, the OSGi

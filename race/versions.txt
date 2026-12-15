@@ -4,6 +4,6 @@ JDK: openjdk version "25.0.2" 2026-01-20
 JeKa: master-SNAPSHOT (local build of commit c57049e)
 Maven: 3.10.2
 Gradle: 9.9.3
-JeKa build: 22.2 s
-Maven build: 22.8 s
-Gradle build: 20.5 s
+JeKa build: 11.6 s
+Maven build: 12.8 s
+Gradle build: 10.4 s
